@@ -1,0 +1,56 @@
+Phan 1 - Phan tich I/O va de xuat
+
+1) I/O
+- Dau vao:
+  + Yeu cau reserve: userId, sessionId, danh sach san pham (productId, quantity)
+  + Yeu cau confirm payment: reservationId
+  + Yeu cau cancel: reservationId
+- Dau ra mong doi:
+  + Tao reservation trang thai ACTIVE, co expiresAt = now + 15 phut
+  + Kho bi tru ngay khi reserve (available giam, reserved tang)
+  + Payment thanh cong: chuyen ACTIVE -> CONFIRMED, reserved -> sold
+  + Qua 15 phut hoac cancel: chuyen ACTIVE -> EXPIRED/CANCELED va hoan kho
+
+2) Giai phap 1: Transaction + trang thai tam PENDING/ACTIVE
+- Reserve trong transaction ngan:
+  + Lock dong product
+  + Kiem tra so luong
+  + Tru available, tang reserved
+  + Tao reservation ACTIVE + expiresAt
+- Confirm trong transaction ngan:
+  + Lock reservation
+  + Neu chua het han: chuyen reserved -> sold, doi status CONFIRMED
+- Cancel/timeout:
+  + Chuyen ACTIVE -> CANCELED/EXPIRED
+  + Cong lai available, giam reserved
+- Luu y: khong giu transaction 15 phut, tranh deadlock
+
+3) Giai phap 2: Scheduler quet timeout de hoan kho tu dong
+- Van reserve ngay khi checkout
+- Job chay dinh ky 30s:
+  + Lay reservation ACTIVE da het han
+  + Lock tung reservation
+  + Hoan kho va doi status EXPIRED
+- Uu diem: tu dong, ben vung khi session timeout
+- Truong hop san pham bi xoa:
+  + Neu soft-delete: van cap nhat duoc kho
+  + Neu hard-delete: danh dau ly do PRODUCT_ROW_MISSING de doi soat
+
+4) So sanh nhanh
+- Toc do xu ly:
+  + Giai phap 1: nhanh cho request truc tiep
+  + Giai phap 2: nhanh cho request va on dinh hon khi timeout hang loat
+- An toan du lieu:
+  + Giai phap 1: tot, nhung de sot timeout neu khong co luong nen
+  + Giai phap 2: rat tot, timeout duoc xu ly tu dong va lap lai an toan
+- Tai nguyen:
+  + Giai phap 1: nhe
+  + Giai phap 2: them chi phi scan nho theo batch
+- Bao tri code:
+  + Giai phap 1: trung binh
+  + Giai phap 2: trung binh-cao nhung de van hanh thuc te
+
+5) Chot lua chon
+- Chon Giai phap 2 (Scheduler + transaction ngan) cho bai toan thuong mai dien tu luong truy cap cao.
+- Ly do: khong long transaction, tu dong giai phong kho, it roi ro that thoat hang.
+
